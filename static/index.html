@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AETHERMON</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#1a1c2c;--surface:#263238;--text:#e8e0d0;--dim:#787068;--accent:#5ee89d;--red:#f05555;--blue:#5890f0;--gold:#f0b040;--purple:#b055f0;--font:'IBM Plex Mono',monospace;--pixel:'Press Start 2P',cursive}
+html,body{height:100%;background:#000;color:var(--text);font-family:var(--font);overflow:hidden}
+
+#app{position:relative;height:100%;width:100%;display:flex;align-items:center;justify-content:center;background:#000}
+
+#game{width:720px;height:540px;position:relative;background:var(--bg);border-radius:4px;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,0.8)}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none}
+.overlay.active{pointer-events:auto}
+
+.textbox{position:absolute;bottom:12px;left:12px;right:12px;background:rgba(26,28,44,0.96);border:2px solid var(--dim);border-radius:8px;padding:14px 18px;z-index:15;min-height:70px}
+.tb-speaker{font-family:var(--pixel);font-size:.55rem;color:var(--accent);margin-bottom:6px;letter-spacing:1px}
+.tb-text{font-size:.85rem;line-height:1.5;color:var(--text)}
+.tb-prompt{font-family:var(--pixel);font-size:.5rem;color:var(--dim);margin-top:8px;animation:blink 1s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+
+.menu{position:absolute;bottom:12px;right:12px;display:flex;flex-direction:column;gap:6px;z-index:15}
+.menu-btn{padding:8px 18px;background:rgba(26,28,44,0.95);border:1px solid var(--dim);border-radius:6px;color:var(--text);font-family:var(--font);font-size:.75rem;cursor:pointer;transition:all .15s;text-align:left}
+.menu-btn:hover{border-color:var(--accent);color:var(--accent)}
+.menu-btn:disabled{opacity:.3;cursor:default}
+.menu-btn .key{color:var(--dim);font-size:.6rem;margin-right:6px}
+
+.battle-ui{position:absolute;bottom:0;left:0;right:0;z-index:15;display:none}
+.battle-ui.active{display:block}
+.battle-log{background:rgba(26,28,44,0.96);border-top:2px solid var(--dim);padding:10px 16px;min-height:55px;font-size:.8rem;line-height:1.5;color:var(--text);max-height:70px;overflow-y:auto}
+.battle-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px 12px 12px;background:rgba(26,28,44,0.98)}
+.ba-btn{padding:10px 8px;border:1px solid var(--dim);border-radius:6px;color:var(--text);font-family:var(--font);font-size:.7rem;cursor:pointer;transition:all .15s;text-align:center}
+.ba-btn:hover{border-color:var(--accent);color:var(--accent);transform:scale(1.02)}
+.ba-btn:disabled{opacity:.25;cursor:default;transform:none}
+.ba-btn .type-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+
+.starter-select{position:absolute;inset:0;background:rgba(10,10,20,0.95);z-index:30;display:none;align-items:center;justify-content:center;flex-direction:column;gap:20px}
+.starter-select.active{display:flex}
+.starter-title{font-family:var(--pixel);font-size:.9rem;color:var(--accent);text-align:center}
+.starter-choices{display:flex;gap:16px}
+.starter-card{padding:20px;border:2px solid var(--dim);border-radius:12px;background:rgba(30,35,50,0.9);cursor:pointer;transition:all .2s;text-align:center;width:140px}
+.starter-card:hover{border-color:var(--accent);transform:translateY(-4px);box-shadow:0 8px 20px rgba(0,0,0,0.3)}
+.starter-card .s-name{font-family:var(--pixel);font-size:.65rem;margin-top:10px}
+.starter-card .s-type{font-size:.7rem;color:var(--dim);margin-top:4px}
+
+.hud{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;z-index:10;pointer-events:none}
+.hud-left,.hud-right{display:flex;gap:12px;align-items:center}
+.hud-stat{font-family:var(--pixel);font-size:.45rem;color:var(--dim)}
+.hud-stat b{color:var(--text)}
+.hud-items{display:flex;gap:8px}
+.hud-item{font-family:var(--pixel);font-size:.4rem;color:var(--dim);padding:3px 6px;background:rgba(0,0,0,0.4);border-radius:4px}
+
+.hp-bar{width:100%;height:6px;background:rgba(0,0,0,0.5);border-radius:3px;overflow:hidden;margin-top:3px}
+.hp-fill{height:100%;border-radius:3px;transition:width .5s}
+
+.party-panel{position:absolute;top:40px;right:8px;width:150px;background:rgba(26,28,44,0.92);border:1px solid var(--dim);border-radius:8px;padding:8px;z-index:12;display:none}
+.party-panel.active{display:block}
+.party-title{font-family:var(--pixel);font-size:.4rem;color:var(--dim);letter-spacing:1px;margin-bottom:6px}
+.party-slot{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:.65rem}
+.party-slot.ko{opacity:.4}
+.party-slot .p-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.party-slot .p-hp{width:50px;height:4px;background:rgba(0,0,0,0.4);border-radius:2px;overflow:hidden}
+.party-slot .p-hp-fill{height:100%;border-radius:2px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="game">
+    <canvas id="canvas" width="720" height="540"></canvas>
+
+    <div class="hud">
+      <div class="hud-left">
+        <span class="hud-stat">Badges <b id="h-badges">0</b></span>
+        <span class="hud-stat">Money <b id="h-money">1000</b></span>
+      </div>
+      <div class="hud-right">
+        <div class="hud-items">
+          <span class="hud-item" id="h-balls">Pokeball x10</span>
+          <span class="hud-item" id="h-potions">Potion x5</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="party-panel" id="party-panel">
+      <div class="party-title">PARTY</div>
+      <div id="party-list"></div>
+    </div>
+
+    <div class="textbox" id="textbox" style="display:none">
+      <div class="tb-speaker" id="tb-speaker"></div>
+      <div class="tb-text" id="tb-text"></div>
+      <div class="tb-prompt">▼</div>
+    </div>
+
+    <div class="battle-ui" id="battle-ui">
+      <div class="battle-log" id="battle-log"></div>
+      <div class="battle-actions" id="battle-actions"></div>
+    </div>
+
+    <div class="starter-select" id="starter-select">
+      <div class="starter-title">Choose your partner!</div>
+      <div class="starter-choices" id="starter-choices"></div>
+    </div>
+  </div>
+</div>
+<script src="/static/js/game.js"></script>
+</body>
+</html>
